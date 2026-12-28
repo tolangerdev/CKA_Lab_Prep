@@ -30,6 +30,8 @@ docker exec cka-lab docker exec "$NODE" sed -i '/etcd-servers/s/2380/2379/' "$MA
 for _ in $(seq 1 36); do
   if ./lab check 15 >/dev/null 2>&1; then
     ./lab check 15
+    echo "--- Play the game"
+    python3 tests/game.py
     echo "Smoke test passed."
     exit 0
   fi

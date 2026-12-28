@@ -12,7 +12,8 @@ usage() {
 Usage: ./lab <command>
 
   up          Build and start the lab container, create the cluster
-  start <no>  Set up a question and open a terminal in the control plane node
+  play        Play: solve random questions, validated when you exit
+  start <no>  Play, beginning with a specific question
   check <no>  Validate your solution
   node        Reopen the terminal in the control plane node
   shell       Log in to the lab container (Linux with kubectl, kind and docker)
@@ -78,6 +79,6 @@ case "$1" in
   up) cmd_up ;;
   down) cmd_down ;;
   shell) require_running; in_lab bash ;;
-  start|check|node|status|reset) require_running; in_lab lab "$@" ;;
+  play|start|check|node|status|reset) require_running; in_lab lab "$@" ;;
   *) usage >&2; exit 1 ;;
 esac

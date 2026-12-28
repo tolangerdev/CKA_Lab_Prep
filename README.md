@@ -28,20 +28,30 @@ cd CKA_Lab_Prep
 
 ```bash
 ./lab up          # build the lab container, create the cluster, load the questions
-./lab start 15    # set up question 15 and open a terminal in the control plane node
-                  # solve the question there, then type "exit"
-./lab check 15    # validate your solution
+./lab play        # play with random questions
 ```
+
+A round works like this:
+
+1. The lab offers a random question that you have not solved yet. Accept with `y` or stop with `n`.
+2. A terminal opens in the control plane node. Solve the question there, then type `exit`.
+3. Your solution is validated automatically. If it is not correct yet, you can go back and try again.
+4. The lab shows your score and offers the next question. Each further question gets a fresh cluster,
+   which takes about a minute.
+
+The score is kept until you run `./lab down`.
 
 | Command | Effect |
 |---|---|
+| `./lab start 15` | Play, but begin with question 15 |
+| `./lab check 15` | Validate a question again |
 | `./lab node` | Reopen the terminal in the control plane node |
 | `./lab shell` | Log in to the Linux container, with `kubectl`, `kind` and `docker` |
 | `./lab status` | Show nodes and pods |
-| `./lab reset` | Delete and recreate the cluster, recommended before each new question |
+| `./lab reset` | Delete and recreate the cluster, recommended before `./lab start` |
 | `./lab down` | Delete the container with everything in it, including downloaded images |
 
-No SSH is needed, `./lab start` takes you straight into the node. There you have `kubectl`, the
+No SSH is needed, the lab takes you straight into the node. There you have `kubectl`, the
 short form `k`, tab completion, `vim` and `sudo`.
 Sample solutions are in `~/CKA-PREP-2025-v2/Question-*/SolutionNotes.bash` inside the node.
 
@@ -128,7 +138,7 @@ The practice repo has no licence file. Its content is therefore only downloaded,
 ./tests/smoke.sh
 ```
 
-The test restarts and resets the lab and solves question 15 automatically. It **deletes an existing lab**.
+The test restarts and resets the lab, solves question 15 and plays a round of the game. It **deletes an existing lab**.
 GitHub Actions runs it together with `shellcheck` on every push.
 
 ## Official documentation
