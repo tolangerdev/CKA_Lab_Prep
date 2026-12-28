@@ -40,8 +40,32 @@ has_terminal() { [ -t 0 ] && [ -t 1 ]; }
 # shellcheck disable=SC2016
 in_cp() { node_run "$CP" env HOME=/root KUBECONFIG=/etc/kubernetes/admin.conf bash -c 'cd /root && "$@"' _ "$@"; }
 
+# --- Look -------------------------------------------------------------------
+# Gum (https://github.com/charmbracelet/gum) is optional: without it, plain text is used.
+
+PINK=212 GREEN=42 ORANGE=214
+
+has_gum() { has_terminal && command -v gum >/dev/null; }
+
+step() { if has_gum; then gum style --foreground "$PINK" --bold "==> $*"; else echo "==> $*"; fi; }
+
+# Prints the lines after the color in a box, or as plain text without Gum.
+card() {
+  local color="$1"
+  shift
+  if has_gum; then
+    gum style --border rounded --border-foreground "$color" --padding "0 2" "$@"
+  else
+    printf '%s\n' "$@"
+  fi
+}
+
 confirm() {
   local answer
+  if has_gum; then
+    gum confirm "$1"
+    return
+  fi
   while true; do
     read -r -p "$1 [y/n] " answer || return 1
     case "$answer" in
@@ -72,7 +96,11 @@ choose_backend() {
     load_backend
     return 0
   fi
-  if [ -z "$choice" ] && has_terminal; then
+  if [ -z "$choice" ] && has_gum; then
+    choice="$(gum choose --header "Where should the Ubuntu nodes run?" --label-delimiter "|" \
+      "Docker Desktop containers  (light, resets quickly)|docker" \
+      "Multipass virtual machines (closest to the real exam)|multipass")" || exit 1
+  elif [ -z "$choice" ] && has_terminal; then
     echo "Where should the Ubuntu nodes run?"
     echo "  1) Docker Desktop containers  (light, resets quickly)"
     echo "  2) Multipass virtual machines (closest to the real exam)"
@@ -99,13 +127,13 @@ create_cluster() {
   local join
   nodes_create
   node_run "$CP" /opt/cka-lab/cluster.sh "$(cp_address)"
-  echo "==> Joining the worker"
+  step "Joining the worker"
   join="$(in_cp kubeadm token create --print-join-command)"
   # The join command consists of plain words, so splitting it is intended.
   # shellcheck disable=SC2086
   node_run "$WORKER" $join --node-name node01 --ignore-preflight-errors=SystemVerification,Swap,Mem
   wait_for_cluster || die "The cluster did not become ready. Look at it with: ./lab status"
-  echo "==> Saving a snapshot of the fresh cluster"
+  step "Saving a snapshot of the fresh cluster"
   snapshot_save
   wait_for_cluster || die "The cluster did not come back after the snapshot."
   touch "$STATE/ready"
@@ -120,7 +148,7 @@ wait_for_api() {
 }
 
 wait_for_cluster() {
-  echo "==> Waiting for the cluster"
+  step "Waiting for the cluster"
   wait_for_api &&
     in_cp kubectl wait --for=condition=Ready node/controlplane node/node01 --timeout=240s &&
     in_cp kubectl -n kube-system rollout status daemonset/kube-proxy --timeout=120s &&
@@ -130,11 +158,11 @@ wait_for_cluster() {
 
 fresh_cluster() {
   if snapshot_exists; then
-    echo "==> Restoring the fresh cluster"
+    step "Restoring the fresh cluster"
     snapshot_restore
     wait_for_cluster || die "The cluster did not come back. Rebuild it with: ./lab down, then ./lab up"
   else
-    echo "==> Rebuilding the cluster, this takes several minutes"
+    step "Rebuilding the cluster, this takes several minutes"
     nodes_delete
     create_cluster
   fi
@@ -148,7 +176,7 @@ require_lab() {
 cmd_up() {
   choose_backend "${1:-}"
   if [ -f "$STATE/ready" ] && nodes_exist; then
-    echo "==> Starting the lab"
+    step "Starting the lab"
     nodes_start
     wait_for_api || die "The API server does not answer. If you are solving question 15, continue with: ./lab node. Otherwise: ./lab reset"
   else
@@ -235,23 +263,25 @@ play() {
 # Opens the node until the question is solved or the player gives up.
 solve() {
   while true; do
-    echo "==> You are now in the control plane node. Solve the question, then type: exit"
+    step "You are now in the control plane node. Solve the question, then type: exit"
     # The exit code is that of the last command typed, so it says nothing about the lab.
     node_terminal "$CP" || true
     echo
-    echo "==> Validating question $1 (waits a moment for the cluster to settle)"
+    step "Validating question $1 (waits a moment for the cluster to settle)"
     if validate_patiently "$1"; then
-      echo "*** Solved! Your score: $(solved_count) of $(wc -w <<<"$QUESTIONS" | tr -d ' ') ***"
+      card "$GREEN" "*** Solved! Your score: $(score) ***"
       return 0
     fi
-    confirm "Not solved yet. Go back and try again?" || return 0
+    card "$ORANGE" "Not solved yet."
+    confirm "Go back and try again?" || return 0
   done
 }
 
 # Asks before starting a question and gives it a fresh cluster if the current one was used.
 offer() {
   echo
-  confirm "Next random question: $1 ($(topic "$1")). Start it?" || return 1
+  card "$PINK" "CKA Lab - score: $(score)" "Next random question: $1 ($(topic "$1"))"
+  confirm "Start it?" || return 1
   if in_cp test -e "$USED_MARK"; then fresh_cluster; fi
 }
 
@@ -270,7 +300,11 @@ random_question() {
   echo "${open[RANDOM % ${#open[@]}]}"
 }
 
-solved_count() { sort -u "$SOLVED_FILE" | wc -l | tr -d ' '; }
+score() {
+  local solved=0
+  [ ! -f "$SOLVED_FILE" ] || solved="$(sort -u "$SOLVED_FILE" | wc -l | tr -d ' ')"
+  echo "$solved of $(wc -w <<<"$QUESTIONS" | tr -d ' ')"
+}
 
 validate() {
   in_cp "$PREP_DIR/scripts/validate-question.sh" "$1" || return 1

@@ -27,6 +27,9 @@ One command creates a real kubeadm cluster on two Ubuntu nodes and loads the que
 
 You need only one of the two tools. Plan for about 15 GB of free disk space.
 
+Optional: `brew install gum` adds menus, colors and boxes with [Gum](https://github.com/charmbracelet/gum).
+The lab uses it automatically. Without it, everything works the same as plain text.
+
 ## Play
 
 ```bash

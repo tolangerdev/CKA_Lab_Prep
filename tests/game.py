@@ -1,27 +1,38 @@
 #!/usr/bin/env python3
-"""Plays the game through a real terminal. Expects a running lab."""
+"""Plays the game through a real terminal. Expects a running lab.
+
+Uses the Gum prompts if Gum is installed, otherwise the plain ones.
+"""
+import fcntl
 import os
 import pty
 import re
 import select
+import shutil
+import struct
 import sys
+import termios
 import time
 
 NODE = "root@controlplane:~#"
 FIX = r"sed -i '/etcd-servers/s/2380/2379/' /etc/kubernetes/manifests/kube-apiserver.yaml"
+
+GUM = shutil.which("gum") is not None
+ASK = "" if GUM else " [y/n]"
 
 # (text to wait for, input to send, seconds to wait)
 GAME = [
     (NODE, FIX, 90),
     (NODE, "exit", 20),
     ("*** Solved! Your score: 1 of 17 ***", None, 150),
-    ("Start it? [y/n]", "maybe", 20),  # anything but y or n asks again
-    ("Start it? [y/n]", "y", 20),
+    # Anything but y or n asks again. Gum ignores other keys by itself.
+    *([] if GUM else [("Start it? [y/n]", "maybe", 20)]),
+    (f"Start it?{ASK}", "y", 20),
     (NODE, "exit", 300),  # fresh cluster and a random question
-    ("Go back and try again? [y/n]", "y", 120),
+    (f"Go back and try again?{ASK}", "y", 120),
     (NODE, "exit", 20),
-    ("Go back and try again? [y/n]", "n", 120),
-    ("Start it? [y/n]", "n", 20),
+    (f"Go back and try again?{ASK}", "n", 120),
+    (f"Start it?{ASK}", "n", 20),
     ("Bye!", None, 20),
 ]
 
@@ -29,7 +40,7 @@ GAME = [
 # "up" starts an existing lab and goes straight into the game.
 UP = [
     ("The lab is ready.", None, 180),
-    ("Start it? [y/n]", "n", 20),
+    (f"Start it?{ASK}", "n", 20),
 ]
 
 
@@ -37,6 +48,8 @@ def play(steps, *command):
     pid, fd = pty.fork()
     if pid == 0:
         os.execvp("./lab", ["./lab", *command])
+    # Gum draws nothing in a terminal without a size.
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
     seen = ""
     for expected, answer, timeout in steps:
         end = time.time() + timeout
@@ -53,7 +66,9 @@ def play(steps, *command):
                 seen = re.sub(r"\x1b\[[?0-9;]*[a-zA-Z]", "", seen + chunk)
         seen = seen.split(expected, 1)[1]
         if answer is not None:
-            os.write(fd, answer.encode() + b"\n")
+            # Gum reacts to the key itself, an extra Enter would answer the next prompt.
+            enter = "" if GUM and answer in ("y", "n") else "\n"
+            os.write(fd, (answer + enter).encode())
     code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
     if code != 0:
         sys.exit(f"ERROR: the game ended with exit code {code}")
