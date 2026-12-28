@@ -44,11 +44,12 @@ kubeadm init --config /root/kubeadm.yaml --ignore-preflight-errors=SystemVerific
 echo "==> Installing the pod network (Calico) and storage"
 # VXLAN mode as described in
 # https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip
-curl -fsSL "https://raw.githubusercontent.com/projectcalico/calico/${CALICO}/manifests/calico.yaml" |
+curl -fsSL --retry 5 --retry-connrefused "https://raw.githubusercontent.com/projectcalico/calico/${CALICO}/manifests/calico.yaml" |
   sed -e 's/calico_backend: "bird"/calico_backend: "vxlan"/' \
       -e '/- --bird-live/d' -e '/- --bird-ready/d' \
       -e '/name: CALICO_IPV4POOL_IPIP/{n;s/Always/Never/}' \
       -e '/name: CALICO_IPV4POOL_VXLAN/{n;s/Never/Always/}' |
   kubectl apply --server-side -f - >/dev/null
-kubectl apply -f "https://raw.githubusercontent.com/rancher/local-path-provisioner/${LOCAL_PATH}/deploy/local-path-storage.yaml" >/dev/null
+curl -fsSL --retry 5 --retry-connrefused "https://raw.githubusercontent.com/rancher/local-path-provisioner/${LOCAL_PATH}/deploy/local-path-storage.yaml" |
+  kubectl apply -f - >/dev/null
 kubectl annotate storageclass local-path storageclass.kubernetes.io/is-default-class=true >/dev/null

@@ -19,12 +19,12 @@ apt-get install -y -qq --no-install-recommends \
 
 echo "==> Installing kubeadm, kubelet and kubectl ${KUBERNETES}"
 mkdir -p /etc/apt/keyrings
-curl -fsSL "https://pkgs.k8s.io/core:/stable:/${KUBERNETES}/deb/Release.key" |
+curl -fsSL --retry 5 --retry-connrefused "https://pkgs.k8s.io/core:/stable:/${KUBERNETES}/deb/Release.key" |
   gpg --batch --yes --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/${KUBERNETES}/deb/ /" \
   > /etc/apt/sources.list.d/kubernetes.list
 apt-get update -qq
-apt-get install -y -qq kubelet kubeadm kubectl >/dev/null
+apt-get install -y -qq kubelet kubeadm kubectl cri-tools >/dev/null
 apt-mark hold kubelet kubeadm kubectl >/dev/null
 
 echo "==> Configuring the node"
@@ -38,13 +38,17 @@ if [ -d /run/systemd/system ]; then systemctl restart containerd; fi
 
 echo "==> Installing Helm ${HELM}"
 arch="$(dpkg --print-architecture)"
-curl -fsSL "https://get.helm.sh/helm-${HELM}-linux-${arch}.tar.gz" |
+curl -fsSL --retry 5 --retry-connrefused "https://get.helm.sh/helm-${HELM}-linux-${arch}.tar.gz" |
   tar -xz -C /usr/local/bin --strip-components=1 "linux-${arch}/helm"
 
 echo "==> Loading practice repo (${PREP_REF})"
 mkdir -p "$PREP_DIR"
 git -C "$PREP_DIR" init -q
-git -C "$PREP_DIR" fetch -q --depth 1 "$PREP_URL" "$PREP_REF"
+for attempt in 1 2 3 4 5; do
+  if git -C "$PREP_DIR" fetch -q --depth 1 "$PREP_URL" "$PREP_REF"; then break; fi
+  if [ "$attempt" = 5 ]; then exit 1; fi
+  sleep $((attempt * 3))
+done
 git -C "$PREP_DIR" checkout -q --force FETCH_HEAD
 
 cat > /root/.bashrc <<'RC'

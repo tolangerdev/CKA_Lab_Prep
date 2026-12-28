@@ -65,7 +65,7 @@ load_gum() {
   esac
   name="gum_${GUM_VERSION}_${platform/aarch64/arm64}"
   tmp="$(mktemp -d)"
-  if curl -fsSL --connect-timeout 10 --max-time 120 -o "$tmp/gum.tar.gz" \
+  if curl -fsSL --retry 3 --connect-timeout 10 --max-time 120 -o "$tmp/gum.tar.gz" \
       "https://github.com/charmbracelet/gum/releases/download/v$GUM_VERSION/$name.tar.gz" &&
     echo "$sha256  $tmp/gum.tar.gz" | shasum -a 256 -c - >/dev/null &&
     tar -xzf "$tmp/gum.tar.gz" -C "$tmp" "$name/gum" &&

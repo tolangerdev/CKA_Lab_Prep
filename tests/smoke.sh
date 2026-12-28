@@ -33,6 +33,7 @@ finish() {
 trap finish EXIT
 ./lab up "$backend" </dev/null
 ./lab status
+in_node cka-controlplane crictl ps
 
 echo "--- Restart, as after a reboot of the computer"
 if [ "$backend" = docker ]; then
