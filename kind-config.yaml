@@ -1,0 +1,7 @@
+# Ein Control-Plane-Node und ein Worker, wie im Killercoda-CKA-Playground.
+# Referenz: https://kind.sigs.k8s.io/docs/user/configuration/
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker

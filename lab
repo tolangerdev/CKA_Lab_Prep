@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Lokales CKA-Lab: kind-Cluster plus Übungs-Repo im Control-Plane-Node.
+# Läuft mit der Bash 3.2 von macOS.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CLUSTER="cka-lab"
+NODE="${CLUSTER}-control-plane"
+WORKER="${CLUSTER}-worker"
+KIND_CONFIG="${CKA_KIND_CONFIG:-$ROOT/kind-config.yaml}"
+
+# Fester Stand des Übungs-Repos, damit sich die Skripte nicht unbemerkt ändern.
+PREP_URL="https://github.com/markdjones82/CKA-PREP-2025-v2.git"
+PREP_REF="${CKA_PREP_REF:-fae0c1b6f889400ac9f1e69104f21182b639a9fe}"
+PREP_DIR="/root/CKA-PREP-2025-v2"
+
+usage() {
+  cat <<'TXT'
+Verwendung: ./lab <befehl>
+
+  up          Cluster erstellen und Übungs-Repo laden
+  start <nr>  Aufgabe einrichten, z. B. ./lab start 15
+  shell       Terminal im Control-Plane-Node öffnen
+  check <nr>  Lösung prüfen
+  status      Zustand des Clusters anzeigen
+  reset       Cluster löschen und neu erstellen
+  down        Cluster löschen
+TXT
+}
+
+die() { echo "Fehler: $*" >&2; exit 1; }
+
+need() { command -v "$1" >/dev/null 2>&1 || die "'$1' fehlt. Siehe README, Abschnitt Installation."; }
+
+in_node() { docker exec -e KUBECONFIG=/etc/kubernetes/admin.conf "$NODE" "$@"; }
+
+cluster_exists() { grep -qx "$CLUSTER" <<<"$(kind get clusters 2>/dev/null)"; }
+
+require_lab() {
+  cluster_exists || die "Das Lab läuft nicht. Starte es mit: ./lab up"
+  in_node test -d "$PREP_DIR/scripts" || die "Das Lab ist unvollständig. Starte es mit: ./lab up"
+}
+
+question_number() {
+  [[ "${1:-}" =~ ^[0-9]+$ ]] || die "Bitte eine Aufgabennummer angeben, z. B. 15"
+  [ "$1" -ge 1 ] && [ "$1" -le 19 ] || die "Es gibt nur die Aufgaben 1 bis 19."
+}
+
+# Installiert fehlende Werkzeuge und lädt das Übungs-Repo. Mehrfach ausführbar.
+prepare_node() {
+  echo "==> Installiere Werkzeuge im Node"
+  in_node bash -c '
+    set -e
+    apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+      sudo git vim less wget python3 bash-completion >/dev/null'
+
+  echo "==> Lade Übungs-Repo (${PREP_REF})"
+  in_node bash -c '
+    set -e
+    mkdir -p "$1" && cd "$1"
+    git init -q
+    git fetch -q --depth 1 "$2" "$3"
+    git checkout -q --force FETCH_HEAD
+    # Aufgabe 10 erwartet den Killercoda-Nodenamen "node01".
+    sed -i "s/node01/$4/g" Question-10-*/*.bash
+  ' _ "$PREP_DIR" "$PREP_URL" "$PREP_REF" "$WORKER"
+
+  in_node bash -c 'cat > /root/.bash_aliases_cka <<"RC"
+export KUBECONFIG=/etc/kubernetes/admin.conf
+source /usr/share/bash-completion/bash_completion
+source <(kubectl completion bash)
+alias k=kubectl
+complete -o default -F __start_kubectl k
+RC
+grep -q bash_aliases_cka /root/.bashrc 2>/dev/null || echo "source /root/.bash_aliases_cka" >> /root/.bashrc'
+}
+
+cmd_up() {
+  need docker; need kind
+  docker info >/dev/null 2>&1 || die "Docker läuft nicht. Starte Docker Desktop."
+  if cluster_exists; then
+    echo "==> Cluster '$CLUSTER' existiert bereits"
+  else
+    kind create cluster --name "$CLUSTER" --config "$KIND_CONFIG" --wait 120s
+  fi
+  prepare_node
+  echo
+  echo "Fertig. Weiter mit: ./lab start 15"
+}
+
+cmd_start() {
+  question_number "${1:-}"
+  require_lab
+  case "$1" in
+    8|9) die "Aufgabe $1 läuft nicht in kind. Nutze dafür Killercoda (siehe README)." ;;
+    2) in_node bash -c 'command -v helm' >/dev/null || install_helm ;;
+  esac
+  in_node "$PREP_DIR/scripts/run-question.sh" "$1"
+  echo
+  echo "Zum Lösen: ./lab shell    Danach prüfen: ./lab check $1"
+}
+
+install_helm() {
+  echo "==> Installiere Helm im Node"
+  in_node bash -c 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash'
+}
+
+cmd_check() {
+  question_number "${1:-}"
+  require_lab
+  in_node "$PREP_DIR/scripts/validate-question.sh" "$1"
+}
+
+cmd_shell() {
+  require_lab
+  docker exec -it -w /root "$NODE" bash
+}
+
+cmd_status() {
+  require_lab
+  in_node kubectl get nodes
+  in_node kubectl get pods -A
+}
+
+cmd_down() { need kind; kind delete cluster --name "$CLUSTER"; }
+
+case "${1:-}" in
+  up) cmd_up ;;
+  start) cmd_start "${2:-}" ;;
+  shell) cmd_shell ;;
+  check) cmd_check "${2:-}" ;;
+  status) cmd_status ;;
+  reset) cmd_down; cmd_up ;;
+  down) cmd_down ;;
+  ""|help|-h|--help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac
