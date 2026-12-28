@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restarts the lab, then runs question 15: set up, detect the fault, fix it, validate.
+# Restarts and resets the lab, then runs question 15: set up, detect the fault, fix it, validate.
 # Warning: deletes the lab at the start and at the end.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,6 +15,7 @@ echo "--- Restart, as after a reboot of the computer"
 docker restart cka-lab >/dev/null
 ./lab up
 ./lab status
+./lab reset
 
 echo "--- Set up question 15"
 ./lab start 15

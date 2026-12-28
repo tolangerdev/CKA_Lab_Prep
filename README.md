@@ -41,7 +41,8 @@ cd CKA_Lab_Prep
 | `./lab reset` | Delete and recreate the cluster, recommended before each new question |
 | `./lab down` | Delete the container with everything in it, including downloaded images |
 
-No SSH is needed, `./lab start` takes you straight into the node. There you have `kubectl`, the short form `k`, tab completion, `vim` and `sudo`.
+No SSH is needed, `./lab start` takes you straight into the node. There you have `kubectl`, the
+short form `k`, tab completion, `vim` and `sudo`.
 Sample solutions are in `~/CKA-PREP-2025-v2/Question-*/SolutionNotes.bash` inside the node.
 
 Inside the Linux container the same commands work without `./`, for example `lab start 15`.
@@ -127,7 +128,7 @@ The practice repo has no licence file. Its content is therefore only downloaded,
 ./tests/smoke.sh
 ```
 
-The test restarts the lab once and solves question 15 automatically. It **deletes an existing lab**.
+The test restarts and resets the lab and solves question 15 automatically. It **deletes an existing lab**.
 GitHub Actions runs it together with `shellcheck` on every push.
 
 ## Official documentation
