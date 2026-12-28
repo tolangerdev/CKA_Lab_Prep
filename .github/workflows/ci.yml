@@ -10,11 +10,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: shellcheck lab image/lab tests/smoke.sh
+      - run: shellcheck lab backends/*.sh node/*.sh tests/smoke.sh
 
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [docker, multipass]
     steps:
       - uses: actions/checkout@v5
-      - run: ./tests/smoke.sh
+      - name: Install Multipass
+        if: matrix.variant == 'multipass'
+        run: |
+          sudo snap install multipass
+          sudo chmod a+rw /var/snap/multipass/common/multipass_socket
+          timeout 60 bash -c 'until multipass version; do sleep 2; done'
+          # Docker blocks forwarded traffic by default, which cuts off the VMs.
+          sudo iptables -P FORWARD ACCEPT
+      - run: ./tests/smoke.sh ${{ matrix.variant }}

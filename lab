@@ -1,84 +1,302 @@
 #!/usr/bin/env bash
-# Starts the lab container and passes commands on to it. Only Docker is needed.
+# Local CKA lab: a kubeadm cluster on two Ubuntu nodes, played like a game.
 # Compatible with the Bash 3.2 shipped with macOS.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NAME="cka-lab"
-VOLUME="cka-lab-docker"
+CP="cka-controlplane"
+WORKER="cka-node01"
+PREP_DIR="/root/CKA-PREP-2025-v2"
+
+# Questions that work in this lab (8 and 9 do not, see README).
+QUESTIONS="1 2 3 4 5 6 7 10 11 12 13 14 15 16 17 18 19"
+
+# Chosen variant and score, kept until "./lab down".
+STATE="$ROOT/.lab"
+SOLVED_FILE="$STATE/solved"
+# Exists in the control plane node once a question was set up there.
+USED_MARK="/root/.lab-used"
 
 usage() {
   cat <<'TXT'
 Usage: ./lab <command>
 
-  up          Build and start the lab container, create the cluster
-  play        Play: solve random questions, validated when you exit
-  start <no>  Play, beginning with a specific question
-  check <no>  Validate your solution
-  node        Reopen the terminal in the control plane node
-  shell       Log in to the lab container (Linux with kubectl, kind and docker)
-  status      Show the state of the cluster
-  reset       Delete and recreate the cluster
-  down        Delete the lab container with everything in it
+  up [docker|multipass]  Create or start the lab, then play
+  play                   Play: solve random questions, validated when you exit
+  start <no>             Play, beginning with a specific question
+  check <no>             Validate a question again
+  node [node01]          Open a terminal in the control plane node (or in node01)
+  status                 Show the state of the cluster
+  reset                  Go back to a fresh cluster
+  down                   Delete the lab and the score
 TXT
 }
 
 die() { echo "Error: $*" >&2; exit 1; }
 
-is_running() { [ "$(docker container inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" = "true" ]; }
+has_terminal() { [ -t 0 ] && [ -t 1 ]; }
 
-# Runs a command in the lab container, with a terminal if there is one.
-in_lab() {
-  if [ -t 0 ] && [ -t 1 ]; then
-    docker exec -it -e LAB_CMD=./lab -e CKA_PREP_REF "$NAME" "$@"
+# Runs a command in the control plane node, in /root and with access to the cluster.
+# shellcheck disable=SC2016
+in_cp() { node_run "$CP" env HOME=/root KUBECONFIG=/etc/kubernetes/admin.conf bash -c 'cd /root && "$@"' _ "$@"; }
+
+confirm() {
+  local answer
+  while true; do
+    read -r -p "$1 [y/n] " answer || return 1
+    case "$answer" in
+      y|Y|yes) return 0 ;;
+      n|N|no) return 1 ;;
+    esac
+  done
+}
+
+# --- Variants ---------------------------------------------------------------
+
+load_backend() {
+  local backend
+  [ -f "$STATE/backend" ] || die "The lab does not exist yet. Create it with: ./lab up"
+  backend="$(cat "$STATE/backend")"
+  # shellcheck source=backends/docker.sh
+  source "$ROOT/backends/$backend.sh"
+  backend_check
+}
+
+choose_backend() {
+  local choice="${1:-}"
+  if [ -f "$STATE/backend" ]; then
+    [ -z "$choice" ] || [ "$choice" = "$(cat "$STATE/backend")" ] ||
+      die "The lab already uses $(cat "$STATE/backend"). Delete it first with: ./lab down"
+    return 0
+  fi
+  if [ -z "$choice" ] && has_terminal; then
+    echo "Where should the Ubuntu nodes run?"
+    echo "  1) Docker Desktop containers  (light, resets quickly)"
+    echo "  2) Multipass virtual machines (closest to the real exam)"
+    while [ -z "$choice" ]; do
+      read -r -p "Your choice [1/2] " choice || exit 1
+      case "$choice" in
+        1) choice="docker" ;;
+        2) choice="multipass" ;;
+        *) choice="" ;;
+      esac
+    done
+  fi
+  choice="${choice:-docker}"
+  [ -f "$ROOT/backends/$choice.sh" ] || die "Unknown variant '$choice'. Use docker or multipass."
+  mkdir -p "$STATE"
+  echo "$choice" > "$STATE/backend"
+}
+
+# --- Cluster ----------------------------------------------------------------
+
+create_cluster() {
+  local join
+  nodes_create
+  node_run "$CP" /opt/cka-lab/cluster.sh "$(cp_address)"
+  echo "==> Joining the worker"
+  join="$(in_cp kubeadm token create --print-join-command)"
+  # The join command consists of plain words, so splitting it is intended.
+  # shellcheck disable=SC2086
+  node_run "$WORKER" $join --node-name node01 --ignore-preflight-errors=SystemVerification,Swap,Mem
+  wait_for_cluster || die "The cluster did not become ready. Look at it with: ./lab status"
+  echo "==> Saving a snapshot of the fresh cluster"
+  snapshot_save
+  wait_for_cluster || die "The cluster did not come back after the snapshot."
+  touch "$STATE/ready"
+}
+
+wait_for_api() {
+  for _ in $(seq 1 60); do
+    in_cp kubectl get --raw=/readyz >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  return 1
+}
+
+wait_for_cluster() {
+  echo "==> Waiting for the cluster"
+  wait_for_api &&
+    in_cp kubectl wait --for=condition=Ready node/controlplane node/node01 --timeout=240s &&
+    in_cp kubectl -n kube-system rollout status daemonset/calico-node --timeout=240s &&
+    in_cp kubectl -n kube-system rollout status deployment/coredns --timeout=120s
+}
+
+fresh_cluster() {
+  if snapshot_exists; then
+    echo "==> Restoring the fresh cluster"
+    snapshot_restore
+    wait_for_cluster || die "The cluster did not come back. Rebuild it with: ./lab down, then ./lab up"
   else
-    docker exec -e LAB_CMD=./lab -e CKA_PREP_REF "$NAME" "$@"
+    echo "==> Rebuilding the cluster, this takes several minutes"
+    nodes_delete
+    create_cluster
   fi
 }
 
-require_running() { is_running || die "The lab is not running. Start it with: ./lab up"; }
-
-wait_for_docker() {
-  local i
-  for i in $(seq 1 60); do
-    docker exec "$NAME" docker info >/dev/null 2>&1 && return 0
-    is_running || break
-    sleep 1
-  done
-  docker logs --tail 20 "$NAME" >&2
-  die "Docker did not start inside the lab container (waited ${i}s, log above)."
+require_lab() {
+  load_backend
+  if [ ! -f "$STATE/ready" ] || ! nodes_exist; then die "The lab is incomplete. Finish it with: ./lab up"; fi
 }
 
 cmd_up() {
-  if ! docker container inspect "$NAME" >/dev/null 2>&1; then
-    docker build -t "$NAME" "$ROOT/image"
-    # Docker-in-Docker needs --privileged. No ports and no host folders are shared.
-    docker run -d --privileged --name "$NAME" --hostname "$NAME" \
-      -v "$VOLUME:/var/lib/docker" "$NAME" >/dev/null
-  elif ! is_running; then
-    docker start "$NAME" >/dev/null
+  choose_backend "${1:-}"
+  load_backend
+  if [ -f "$STATE/ready" ] && nodes_exist; then
+    echo "==> Starting the lab"
+    nodes_start
+    wait_for_api || die "The API server does not answer. If you are solving question 15, continue with: ./lab node. Otherwise: ./lab reset"
+  else
+    # Also cleans up after an interrupted setup.
+    nodes_delete
+    create_cluster
   fi
-  wait_for_docker
-  in_lab lab up
+  echo
+  echo "The lab is ready."
+  if has_terminal; then cmd_play; else echo "Next: ./lab play"; fi
 }
 
 cmd_down() {
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
-  docker volume rm "$VOLUME" >/dev/null 2>&1 || true
+  if [ -f "$STATE/backend" ]; then
+    load_backend
+    nodes_delete
+    rm -rf "$STATE"
+  fi
   echo "The lab is deleted."
 }
 
+cmd_status() {
+  require_lab
+  in_cp kubectl get nodes -o wide
+  in_cp kubectl get pods -A
+}
+
+cmd_node() {
+  require_lab
+  case "${1:-controlplane}" in
+    controlplane) node_terminal "$CP" ;;
+    node01) node_terminal "$WORKER" ;;
+    *) die "There are two nodes: controlplane and node01" ;;
+  esac
+}
+
+# --- Game -------------------------------------------------------------------
+
+question_number() {
+  [[ "${1:-}" =~ ^[0-9]+$ ]] || die "Please give a question number, e.g. 15"
+  [ "$1" -ge 1 ] && [ "$1" -le 19 ] || die "Only questions 1 to 19 exist."
+  [[ " $QUESTIONS " == *" $1 "* ]] || die "Question $1 does not work in this lab. Use Killercoda instead (see README)."
+}
+
+setup_question() {
+  in_cp touch "$USED_MARK"
+  in_cp "$PREP_DIR/scripts/run-question.sh" "$1"
+  echo
+}
+
+cmd_start() {
+  question_number "${1:-}"
+  require_lab
+  if has_terminal; then
+    play "$1"
+  else
+    # Without a terminal (CI, pipes) only print the next steps.
+    setup_question "$1"
+    echo "Solve it in: ./lab node    Then validate: ./lab check $1"
+  fi
+}
+
+cmd_play() {
+  require_lab
+  has_terminal || die "The game needs a terminal."
+  local next
+  next="$(random_question 0)"
+  offer "$next" || return 0
+  play "$next"
+}
+
+# Game loop: solve, validate, offer a random next question.
+play() {
+  local question="$1"
+  while true; do
+    setup_question "$question"
+    solve "$question"
+    question="$(random_question "$question")"
+    offer "$question" || break
+  done
+  echo "Bye! Continue any time with: ./lab play"
+}
+
+# Opens the node until the question is solved or the player gives up.
+solve() {
+  while true; do
+    echo "==> You are now in the control plane node. Solve the question, then type: exit"
+    # The exit code is that of the last command typed, so it says nothing about the lab.
+    node_terminal "$CP" || true
+    echo
+    echo "==> Validating question $1 (waits a moment for the cluster to settle)"
+    if validate_patiently "$1"; then
+      echo "*** Solved! Your score: $(solved_count) of $(wc -w <<<"$QUESTIONS" | tr -d ' ') ***"
+      return 0
+    fi
+    confirm "Not solved yet. Go back and try again?" || return 0
+  done
+}
+
+# Asks before starting a question and gives it a fresh cluster if the current one was used.
+offer() {
+  echo
+  confirm "Next random question: $1 ($(topic "$1")). Start it?" || return 1
+  if in_cp test -e "$USED_MARK"; then fresh_cluster; fi
+}
+
+topic() { in_cp bash -c "basename $PREP_DIR/Question-$1-*" | sed "s/^Question-$1-//; s/-/ /g"; }
+
+# Prints a random unsolved question other than $1. Starts over when all are solved.
+random_question() {
+  local q open=()
+  for q in $QUESTIONS; do
+    [ "$q" = "$1" ] || grep -qx "$q" "$SOLVED_FILE" 2>/dev/null || open+=("$q")
+  done
+  if [ "${#open[@]}" -eq 0 ]; then
+    echo "All other questions are solved, great work! Starting over with random ones." >&2
+    for q in $QUESTIONS; do [ "$q" = "$1" ] || open+=("$q"); done
+  fi
+  echo "${open[RANDOM % ${#open[@]}]}"
+}
+
+solved_count() { sort -u "$SOLVED_FILE" | wc -l | tr -d ' '; }
+
+validate() {
+  in_cp "$PREP_DIR/scripts/validate-question.sh" "$1" || return 1
+  grep -qx "$1" "$SOLVED_FILE" 2>/dev/null || echo "$1" >> "$SOLVED_FILE"
+}
+
+# Pods and the API server need time after a change, so a failed validation is repeated.
+validate_patiently() {
+  wait_for_api || true
+  for _ in 1 2 3 4; do
+    validate "$1" >/dev/null 2>&1 && break
+    sleep 5
+  done
+  validate "$1"
+}
+
+cmd_check() {
+  question_number "${1:-}"
+  require_lab
+  validate "$1"
+}
+
 case "${1:-}" in
-  ""|help|-h|--help) usage; exit 0 ;;
-esac
-
-command -v docker >/dev/null 2>&1 || die "'docker' is missing. See the Installation section in the README."
-docker info >/dev/null 2>&1 || die "Docker is not running. Start Docker Desktop."
-
-case "$1" in
-  up) cmd_up ;;
+  up) cmd_up "${2:-}" ;;
+  play) cmd_play ;;
+  start) cmd_start "${2:-}" ;;
+  check) cmd_check "${2:-}" ;;
+  node) cmd_node "${2:-}" ;;
+  status) cmd_status ;;
+  reset) require_lab; fresh_cluster ;;
   down) cmd_down ;;
-  shell) require_running; in_lab bash ;;
-  play|start|check|node|status|reset) require_running; in_lab lab "$@" ;;
+  ""|help|-h|--help) usage ;;
   *) usage >&2; exit 1 ;;
 esac

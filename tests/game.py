@@ -7,7 +7,7 @@ import select
 import sys
 import time
 
-NODE = "root@cka-lab-control-plane:~#"
+NODE = "root@controlplane:~#"
 FIX = r"sed -i '/etcd-servers/s/2380/2379/' /etc/kubernetes/manifests/kube-apiserver.yaml"
 
 # (text to wait for, input to send, seconds to wait)

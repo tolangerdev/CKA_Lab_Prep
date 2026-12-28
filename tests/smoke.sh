@@ -1,42 +1,51 @@
 #!/usr/bin/env bash
-# Restarts and resets the lab, then runs question 15: set up, detect the fault, fix it, validate.
-# Warning: deletes the lab at the start and at the end.
+# Creates the lab, restarts and resets it, then plays a round of the game with question 15.
+# Usage: tests/smoke.sh [docker|multipass]
+# Warning: deletes an existing lab.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NODE=cka-lab-control-plane
-MANIFEST=/etc/kubernetes/manifests/kube-apiserver.yaml
+backend="${1:-docker}"
+
+in_node() {
+  local node="$1"
+  shift
+  if [ "$backend" = docker ]; then docker exec "$node" "$@"; else multipass exec "$node" -- sudo "$@" </dev/null; fi
+}
+
+# shellcheck disable=SC2329
+finish() {
+  local code=$? node
+  if [ "$code" -ne 0 ]; then
+    echo "--- Diagnostics"
+    ./lab status || true
+    for node in cka-controlplane cka-node01; do
+      in_node "$node" systemctl --failed --no-pager || true
+      in_node "$node" crictl ps -a || true
+      in_node "$node" journalctl -u kubelet -u containerd -n 40 --no-pager || true
+    done
+  fi
+  ./lab down
+  exit "$code"
+}
 
 ./lab down
-trap './lab down' EXIT
-./lab up
+trap finish EXIT
+./lab up "$backend" </dev/null
+./lab status
 
 echo "--- Restart, as after a reboot of the computer"
-docker restart cka-lab >/dev/null
-./lab up
-./lab status
-docker exec cka-lab kubectl get nodes
-./lab reset
-
-echo "--- Set up question 15"
-./lab start 15
-if ./lab check 15; then
-  echo "ERROR: validation passes although the question is unsolved" >&2
-  exit 1
+if [ "$backend" = docker ]; then
+  docker restart cka-controlplane cka-node01 >/dev/null
+else
+  multipass restart cka-controlplane cka-node01
 fi
+./lab up </dev/null
 
-echo "--- Solve question 15"
-docker exec cka-lab docker exec "$NODE" sed -i '/etcd-servers/s/2380/2379/' "$MANIFEST"
-for _ in $(seq 1 36); do
-  if ./lab check 15 >/dev/null 2>&1; then
-    ./lab check 15
-    echo "--- Play the game"
-    python3 tests/game.py
-    echo "Smoke test passed."
-    exit 0
-  fi
-  sleep 5
-done
-./lab check 15 || true
-echo "ERROR: question 15 did not become healthy within 3 minutes" >&2
-exit 1
+echo "--- Reset"
+./lab reset
+./lab status
+
+echo "--- Play the game"
+python3 tests/game.py
+echo "Smoke test passed."
