@@ -84,9 +84,8 @@ Sample solutions are in `~/CKA-PREP-2025-v2/Question-*/SolutionNotes.bash` in th
 
 For 8 and 9, use the [Killercoda playground](https://killercoda.com/playgrounds/scenario/cka).
 
-**Test status:** GitHub Actions sets up all 17 questions in the Docker variant. It also solves and validates
-1, 2, 5, 10, 14, 15 and 16. The Multipass variant is tested with question 15. All tests run on Linux,
-not on a Mac.
+**Test status:** GitHub Actions sets up, solves and validates all 17 questions in the Docker variant.
+The Multipass variant is tested with question 15. All tests run on Linux, not on a Mac.
 
 ## How it works
 
@@ -136,7 +135,7 @@ of the Multipass variant are separated more strongly.
 ```
 
 The test creates the lab, restarts and resets it, solves question 15 and plays one more round.
-`./tests/questions.sh` sets up all questions and solves those in `tests/solutions`. Both tests
+`./tests/questions.sh` sets up, solves and validates all questions with `tests/solutions`. Both tests
 **delete an existing lab**. GitHub Actions runs them on every push, together with `shellcheck`.
 
 ## Official documentation
