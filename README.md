@@ -146,3 +146,9 @@ The test creates the lab, restarts and resets it, solves question 15 and plays o
 - [Calico: Overlay networking](https://docs.tigera.io/calico/latest/networking/configuring/vxlan-ipip)
 - [Multipass](https://documentation.ubuntu.com/multipass/)
 - [CKA curriculum](https://github.com/cncf/curriculum)
+
+## License
+
+The code in this repository is licensed under the [MIT License](LICENSE). This does not cover the
+questions from [CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2), which are downloaded
+during the setup and belong to their author.
