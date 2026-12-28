@@ -1,103 +1,103 @@
-# CKA-Lab lokal
+# CKA Lab Prep
 
-Übungsumgebung für die CKA-Prüfung (Certified Kubernetes Administrator) auf dem eigenen Mac.
-Ein Befehl startet einen Kubernetes-Cluster und lädt die Aufgaben aus
-[CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2) hinein.
+A local practice environment for the CKA exam (Certified Kubernetes Administrator) on your own Mac.
+One command starts a Kubernetes cluster and loads the questions from
+[CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2) into it.
 
-## Überblick für Product Owner
+## Overview for product owners
 
-| Frage | Antwort |
+| Question | Answer |
 |---|---|
-| Wozu? | Kubernetes-Administration praktisch üben, ohne echte Systeme zu gefährden |
-| Was passiert? | Das Lab richtet eine Aufgabe ein, man löst sie, ein Skript prüft das Ergebnis |
-| Kosten? | Keine Cloud-Kosten. Docker Desktop kann in größeren Firmen lizenzpflichtig sein |
-| Risiko? | Gering: Alles läuft in einem eigenen Cluster und ist mit `./lab down` wieder weg |
-| Grenzen? | 17 von 19 Aufgaben sind vorgesehen, Details siehe [Aufgaben](#aufgaben) |
+| What is it for? | Hands-on Kubernetes administration practice without touching real systems |
+| What happens? | The lab sets up a question, you solve it, and a script validates the result |
+| Cost? | No cloud costs. Docker Desktop may require a paid licence in larger companies |
+| Risk? | Low: everything runs in a separate cluster that `./lab down` removes |
+| Limits? | 17 of 19 questions are supported, see [Questions](#questions) |
 
 ## Installation
 
-Voraussetzungen: [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) und
-[Homebrew](https://brew.sh). Docker am besten 4 CPUs und 6 bis 8 GB RAM geben (Richtwert).
+Requirements: [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) and
+[Homebrew](https://brew.sh). As a rule of thumb, give Docker 4 CPUs and 6 to 8 GB of RAM.
 
 ```bash
 brew install kind
 ```
 
-## Benutzung
+## Usage
 
 ```bash
-./lab up          # Cluster erstellen und Aufgaben laden
-./lab start 15    # Aufgabe 15 einrichten, der Aufgabentext erscheint am Ende
-./lab shell       # Terminal im Control-Plane-Node, hier wird gelöst ("exit" beendet)
-./lab check 15    # Lösung prüfen
+./lab up          # create the cluster and load the questions
+./lab start 15    # set up question 15, the task is printed at the end
+./lab shell       # terminal in the control plane node, solve it here ("exit" to leave)
+./lab check 15    # validate your solution
 ```
 
-| Befehl | Wirkung |
+| Command | Effect |
 |---|---|
-| `./lab status` | Nodes und Pods anzeigen |
-| `./lab reset` | Cluster löschen und neu erstellen, empfohlen vor jeder neuen Aufgabe |
-| `./lab down` | Cluster löschen |
+| `./lab status` | Show nodes and pods |
+| `./lab reset` | Delete and recreate the cluster, recommended before each new question |
+| `./lab down` | Delete the cluster |
 
-In `./lab shell` funktionieren `kubectl`, die Kurzform `k`, Tab-Vervollständigung, `vim` und `sudo`.
-Musterlösungen liegen dort unter `~/CKA-PREP-2025-v2/Question-*/SolutionNotes.bash`.
+`./lab shell` provides `kubectl`, the short form `k`, tab completion, `vim` and `sudo`.
+Sample solutions are in `~/CKA-PREP-2025-v2/Question-*/SolutionNotes.bash` inside the node.
 
-## Aufgaben
+## Questions
 
-| Nr. | Thema | Hinweis |
+| No. | Topic | Note |
 |---|---|---|
 | 1 | MariaDB, PersistentVolume | |
-| 2 | Argo CD mit Helm | Helm wird beim Start installiert |
+| 2 | Argo CD with Helm | Helm is installed when you start the question |
 | 3 | Sidecar | |
-| 4, 19 | Ressourcen aufteilen | kind-Nodes melden die Ressourcen der Docker-VM |
+| 4, 19 | Resource allocation | kind nodes report the resources of the Docker VM |
 | 5 | HPA | |
 | 6 | CRDs (cert-manager) | |
 | 7 | PriorityClass | |
-| 8 | CNI installieren | **nicht in kind**: erwartet Cilium und SSH zu `node01` |
-| 9 | cri-dockerd | **nicht in kind**: braucht eine VM und ein amd64-Paket |
-| 10 | Taints und Tolerations | `node01` heißt hier `cka-lab-worker` |
+| 8 | Install a CNI | **not in kind**: expects Cilium and SSH to `node01` |
+| 9 | cri-dockerd | **not in kind**: needs a VM and an amd64 package |
+| 10 | Taints and tolerations | `node01` is called `cka-lab-worker` here |
 | 11 | Gateway API | |
-| 12 | Ingress | Ohne Ingress-Controller, Test über den NodePort im Node |
+| 12 | Ingress | No ingress controller, test through the NodePort inside the node |
 | 13 | NetworkPolicy | |
 | 14 | StorageClass | |
-| 15 | etcd-Port reparieren | |
+| 15 | Fix the etcd port | |
 | 16 | NodePort | |
-| 17 | TLS-Konfiguration | |
+| 17 | TLS configuration | |
 | 18 | `kubectl patch` | |
 
-**Teststand:** Einrichtung und Prüfung mit richtiger Lösung sind für 1, 2, 10, 14, 15 und 16 getestet
-(unter Linux). Bei 5 ist nur die HPA-Prüfung getestet, nicht der metrics-server. Bei 6 ist die Einrichtung
-getestet, nicht der Start von cert-manager. Bei den übrigen Aufgaben ist nur die Einrichtung getestet.
+**Test status:** setup and validation with a correct solution are tested for 1, 2, 10, 14, 15 and 16
+(on Linux). For 5, only the HPA validation is tested, not metrics-server. For 6, the setup is tested,
+but not that cert-manager starts. For the remaining questions, only the setup is tested.
 
-Für 8 und 9 eignet sich der [Killercoda-Playground](https://killercoda.com/playgrounds/scenario/cka).
+For 8 and 9, use the [Killercoda playground](https://killercoda.com/playgrounds/scenario/cka).
 
-## Wie es funktioniert
+## How it works
 
 ```text
 Mac ── ./lab ── Docker Desktop
-                 ├── cka-lab-control-plane   API-Server, etcd, Übungs-Repo
-                 └── cka-lab-worker          Anwendungen
+                 ├── cka-lab-control-plane   API server, etcd, practice repo
+                 └── cka-lab-worker          workloads
 ```
 
-Die Skripte des Übungs-Repos erwarten Linux und Root-Rechte. Deshalb laufen sie im
-Control-Plane-Node und nicht auf dem Mac.
+The scripts of the practice repo expect Linux and root permissions. They therefore run in the
+control plane node and not on the Mac.
 
-Geladen wird ein **fester Stand** (Commit) des Übungs-Repos, damit fremde Änderungen nicht
-unbemerkt ausgeführt werden. Einen anderen Stand testen:
+The lab loads a **pinned commit** of the practice repo, so that changes by others are never run
+unnoticed. To try a different version:
 
 ```bash
 CKA_PREP_REF=custom-main ./lab reset
 ```
 
-Das Übungs-Repo enthält keine Lizenzdatei. Sein Inhalt wird darum nur geladen und nicht hier abgelegt.
+The practice repo has no licence file. Its content is therefore only downloaded, not stored here.
 
-## Fehlerbehebung
+## Troubleshooting
 
-| Problem | Lösung |
+| Problem | Solution |
 |---|---|
-| `Docker läuft nicht` | Docker Desktop starten |
-| Abbruch bei `./lab up` | Befehl wiederholen, er setzt an der fehlenden Stelle an. Hilft das nicht: `./lab reset` |
-| `connection refused` bei Aufgabe 15 | Gehört zur Aufgabe. Nach der Lösung 1 bis 2 Minuten warten |
-| Aufgabe verhält sich seltsam | `./lab reset`, Reste früherer Aufgaben stören |
+| `Docker is not running` | Start Docker Desktop |
+| `./lab up` fails | Run it again, it continues where it stopped. If that does not help: `./lab reset` |
+| `connection refused` in question 15 | Part of the task. After your fix, wait 1 to 2 minutes |
+| A question behaves strangely | `./lab reset`, leftovers of earlier questions interfere |
 
 ## Tests
 
@@ -105,12 +105,12 @@ Das Übungs-Repo enthält keine Lizenzdatei. Sein Inhalt wird darum nur geladen 
 ./tests/smoke.sh
 ```
 
-Der Test löst Aufgabe 15 automatisch. Er **löscht dabei den Cluster `cka-lab`**. In GitHub Actions
-läuft er bei jedem Push auf `main` und bei Pull Requests, zusammen mit `shellcheck`.
+The test solves question 15 automatically. It **deletes the cluster `cka-lab`**. GitHub Actions runs
+it together with `shellcheck` on every push to `main` and on pull requests.
 
-## Offizielle Dokumentation
+## Official documentation
 
-- [kind: Quick Start](https://kind.sigs.k8s.io/docs/user/quick-start/) und [Konfiguration](https://kind.sigs.k8s.io/docs/user/configuration/)
+- [kind: Quick Start](https://kind.sigs.k8s.io/docs/user/quick-start/) and [configuration](https://kind.sigs.k8s.io/docs/user/configuration/)
 - [Kubernetes: Static Pods](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/)
-- [Kubernetes: etcd betreiben](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/)
-- [CKA-Prüfungsinhalte](https://github.com/cncf/curriculum)
+- [Kubernetes: Operating etcd clusters](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/)
+- [CKA curriculum](https://github.com/cncf/curriculum)
