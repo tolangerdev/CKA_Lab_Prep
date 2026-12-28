@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs question 15 end to end: set up, detect the fault, fix it, validate.
-# Warning: deletes the cluster "cka-lab" at the start and at the end.
+# Restarts the lab, then runs question 15: set up, detect the fault, fix it, validate.
+# Warning: deletes the lab at the start and at the end.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,6 +11,11 @@ MANIFEST=/etc/kubernetes/manifests/kube-apiserver.yaml
 trap './lab down' EXIT
 ./lab up
 
+echo "--- Restart, as after a reboot of the computer"
+docker restart cka-lab >/dev/null
+./lab up
+./lab status
+
 echo "--- Set up question 15"
 ./lab start 15
 if ./lab check 15; then
@@ -19,7 +24,7 @@ if ./lab check 15; then
 fi
 
 echo "--- Solve question 15"
-docker exec "$NODE" sed -i '/etcd-servers/s/2380/2379/' "$MANIFEST"
+docker exec cka-lab docker exec "$NODE" sed -i '/etcd-servers/s/2380/2379/' "$MANIFEST"
 for _ in $(seq 1 36); do
   if ./lab check 15 >/dev/null 2>&1; then
     ./lab check 15

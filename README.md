@@ -1,8 +1,8 @@
 # CKA Lab Prep
 
 A local practice environment for the CKA exam (Certified Kubernetes Administrator) on your own Mac.
-One command starts a Kubernetes cluster and loads the questions from
-[CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2) into it.
+One command starts a Linux container with its own Kubernetes cluster and loads the questions from
+[CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2) into it. The Mac only needs Docker.
 
 ## Overview for product owners
 
@@ -11,35 +11,40 @@ One command starts a Kubernetes cluster and loads the questions from
 | What is it for? | Hands-on Kubernetes administration practice without touching real systems |
 | What happens? | The lab sets up a question, you solve it, and a script validates the result |
 | Cost? | No cloud costs. Docker Desktop may require a paid licence in larger companies |
-| Risk? | Low: everything runs in a separate cluster that `./lab down` removes |
+| Risk? | Low: everything runs in one separate container that `./lab down` removes, see [Isolation](#isolation) |
 | Limits? | 17 of 19 questions are supported, see [Questions](#questions) |
 
 ## Installation
 
-Requirements: [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) and
-[Homebrew](https://brew.sh). As a rule of thumb, give Docker 4 CPUs and 6 to 8 GB of RAM.
+The only requirement is [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/).
+As a rule of thumb, give Docker 4 CPUs and 6 to 8 GB of RAM.
 
 ```bash
-brew install kind
+git clone https://github.com/tolangerdev/CKA_Lab_Prep.git
+cd CKA_Lab_Prep
 ```
 
 ## Usage
 
 ```bash
-./lab up          # create the cluster and load the questions
-./lab start 15    # set up question 15, the task is printed at the end
-./lab shell       # terminal in the control plane node, solve it here ("exit" to leave)
+./lab up          # build the lab container, create the cluster, load the questions
+./lab start 15    # set up question 15 and open a terminal in the control plane node
+                  # solve the question there, then type "exit"
 ./lab check 15    # validate your solution
 ```
 
 | Command | Effect |
 |---|---|
+| `./lab node` | Reopen the terminal in the control plane node |
+| `./lab shell` | Log in to the Linux container, with `kubectl`, `kind` and `docker` |
 | `./lab status` | Show nodes and pods |
 | `./lab reset` | Delete and recreate the cluster, recommended before each new question |
-| `./lab down` | Delete the cluster |
+| `./lab down` | Delete the container with everything in it, including downloaded images |
 
-`./lab shell` provides `kubectl`, the short form `k`, tab completion, `vim` and `sudo`.
+No SSH is needed, `./lab start` takes you straight into the node. There you have `kubectl`, the short form `k`, tab completion, `vim` and `sudo`.
 Sample solutions are in `~/CKA-PREP-2025-v2/Question-*/SolutionNotes.bash` inside the node.
+
+Inside the Linux container the same commands work without `./`, for example `lab start 15`.
 
 ## Questions
 
@@ -73,13 +78,28 @@ For 8 and 9, use the [Killercoda playground](https://killercoda.com/playgrounds/
 ## How it works
 
 ```text
-Mac ── ./lab ── Docker Desktop
-                 ├── cka-lab-control-plane   API server, etcd, practice repo
-                 └── cka-lab-worker          workloads
+Mac (Docker Desktop)
+ └── cka-lab                      Linux container with Docker, kind and kubectl
+      ├── cka-lab-control-plane   API server, etcd, practice repo
+      └── cka-lab-worker          workloads
 ```
 
 The scripts of the practice repo expect Linux and root permissions. They therefore run in the
-control plane node and not on the Mac.
+control plane node.
+
+| File | Purpose |
+|---|---|
+| `lab` | Runs on the Mac, starts the container and passes commands on |
+| `image/Dockerfile` | The Linux container, based on the official `docker:dind` image |
+| `image/lab` | Runs in the container, manages the cluster and the questions |
+| `image/kind-config.yaml` | One control plane node and one worker |
+
+### Isolation
+
+The cluster has its own Docker inside the container. It does not appear in the `kubectl`
+configuration of the Mac, and the lab shares no folders and opens no ports on the Mac.
+Docker-in-Docker requires `--privileged`. This separates the lab from your other containers and
+clusters, but it is **not a hard security boundary** like a virtual machine of its own.
 
 The lab loads a **pinned commit** of the practice repo, so that changes by others are never run
 unnoticed. To try a different version:
@@ -97,6 +117,8 @@ The practice repo has no licence file. Its content is therefore only downloaded,
 | `Docker is not running` | Start Docker Desktop |
 | `./lab up` fails | Run it again, it continues where it stopped. If that does not help: `./lab reset` |
 | `connection refused` in question 15 | Part of the task. After your fix, wait 1 to 2 minutes |
+| The Mac was restarted | `./lab up` starts the existing lab again |
+| Changes to `image/` have no effect | `./lab down`, then `./lab up` |
 | A question behaves strangely | `./lab reset`, leftovers of earlier questions interfere |
 
 ## Tests
@@ -105,11 +127,12 @@ The practice repo has no licence file. Its content is therefore only downloaded,
 ./tests/smoke.sh
 ```
 
-The test solves question 15 automatically. It **deletes the cluster `cka-lab`**. GitHub Actions runs
-it together with `shellcheck` on every push to `main` and on pull requests.
+The test restarts the lab once and solves question 15 automatically. It **deletes an existing lab**.
+GitHub Actions runs it together with `shellcheck` on every push.
 
 ## Official documentation
 
+- [Docker official image, including Docker-in-Docker](https://hub.docker.com/_/docker)
 - [kind: Quick Start](https://kind.sigs.k8s.io/docs/user/quick-start/) and [configuration](https://kind.sigs.k8s.io/docs/user/configuration/)
 - [Kubernetes: Static Pods](https://kubernetes.io/docs/tasks/configure-pod-container/static-pod/)
 - [Kubernetes: Operating etcd clusters](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/)
