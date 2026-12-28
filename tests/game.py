@@ -11,7 +11,7 @@ NODE = "root@controlplane:~#"
 FIX = r"sed -i '/etcd-servers/s/2380/2379/' /etc/kubernetes/manifests/kube-apiserver.yaml"
 
 # (text to wait for, input to send, seconds to wait)
-STEPS = [
+GAME = [
     (NODE, FIX, 90),
     (NODE, "exit", 20),
     ("*** Solved! Your score: 1 of 17 ***", None, 150),
@@ -26,12 +26,19 @@ STEPS = [
 ]
 
 
-def main():
+# "up" starts an existing lab and goes straight into the game.
+UP = [
+    ("The lab is ready.", None, 180),
+    ("Start it? [y/n]", "n", 20),
+]
+
+
+def play(steps, *command):
     pid, fd = pty.fork()
     if pid == 0:
-        os.execvp("./lab", ["./lab", "start", "15"])
+        os.execvp("./lab", ["./lab", *command])
     seen = ""
-    for expected, answer, timeout in STEPS:
+    for expected, answer, timeout in steps:
         end = time.time() + timeout
         while expected not in seen:
             if time.time() > end:
@@ -52,4 +59,5 @@ def main():
         sys.exit(f"ERROR: the game ended with exit code {code}")
 
 
-main()
+play(GAME, "start", "15")
+play(UP, "up")

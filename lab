@@ -54,11 +54,13 @@ confirm() {
 # --- Variants ---------------------------------------------------------------
 
 load_backend() {
-  local backend
   [ -f "$STATE/backend" ] || die "The lab does not exist yet. Create it with: ./lab up"
-  backend="$(cat "$STATE/backend")"
+  use_backend "$(cat "$STATE/backend")"
+}
+
+use_backend() {
   # shellcheck source=backends/docker.sh
-  source "$ROOT/backends/$backend.sh"
+  source "$ROOT/backends/$1.sh"
   backend_check
 }
 
@@ -67,6 +69,7 @@ choose_backend() {
   if [ -f "$STATE/backend" ]; then
     [ -z "$choice" ] || [ "$choice" = "$(cat "$STATE/backend")" ] ||
       die "The lab already uses $(cat "$STATE/backend"). Delete it first with: ./lab down"
+    load_backend
     return 0
   fi
   if [ -z "$choice" ] && has_terminal; then
@@ -84,6 +87,8 @@ choose_backend() {
   fi
   choice="${choice:-docker}"
   [ -f "$ROOT/backends/$choice.sh" ] || die "Unknown variant '$choice'. Use docker or multipass."
+  # Saved only if the tool works, so a wrong choice can be corrected.
+  use_backend "$choice"
   mkdir -p "$STATE"
   echo "$choice" > "$STATE/backend"
 }
@@ -118,6 +123,7 @@ wait_for_cluster() {
   echo "==> Waiting for the cluster"
   wait_for_api &&
     in_cp kubectl wait --for=condition=Ready node/controlplane node/node01 --timeout=240s &&
+    in_cp kubectl -n kube-system rollout status daemonset/kube-proxy --timeout=120s &&
     in_cp kubectl -n kube-system rollout status daemonset/calico-node --timeout=240s &&
     in_cp kubectl -n kube-system rollout status deployment/coredns --timeout=120s
 }
@@ -141,7 +147,6 @@ require_lab() {
 
 cmd_up() {
   choose_backend "${1:-}"
-  load_backend
   if [ -f "$STATE/ready" ] && nodes_exist; then
     echo "==> Starting the lab"
     nodes_start
