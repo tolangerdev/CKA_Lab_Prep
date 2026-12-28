@@ -10,7 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: shellcheck lab backends/*.sh node/*.sh tests/smoke.sh
+      - run: shellcheck lab backends/*.sh node/*.sh tests/*.sh tests/solutions/*.sh
+
+  questions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./tests/questions.sh
 
   smoke:
     runs-on: ubuntu-latest
