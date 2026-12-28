@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+kubectl wait --for=condition=Established crd/gateways.gateway.networking.k8s.io crd/httproutes.gateway.networking.k8s.io --timeout=60s
 kubectl apply -f - <<YAML
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
