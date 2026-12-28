@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Plays the game through a real terminal. Expects a running lab.
 
-Uses the Gum prompts if Gum is installed, otherwise the plain ones.
+Expects the Gum prompts, or the plain ones with CKA_PLAIN=1.
 """
 import fcntl
 import os
 import pty
 import re
 import select
-import shutil
 import struct
 import sys
 import termios
@@ -17,7 +16,7 @@ import time
 NODE = "root@controlplane:~#"
 FIX = r"sed -i '/etcd-servers/s/2380/2379/' /etc/kubernetes/manifests/kube-apiserver.yaml"
 
-GUM = shutil.which("gum") is not None
+GUM = not os.environ.get("CKA_PLAIN")
 ASK = "" if GUM else " [y/n]"
 
 # (text to wait for, input to send, seconds to wait)

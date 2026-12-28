@@ -41,20 +41,49 @@ has_terminal() { [ -t 0 ] && [ -t 1 ]; }
 in_cp() { node_run "$CP" env HOME=/root KUBECONFIG=/etc/kubernetes/admin.conf bash -c 'cd /root && "$@"' _ "$@"; }
 
 # --- Look -------------------------------------------------------------------
-# Gum (https://github.com/charmbracelet/gum) is optional: without it, plain text is used.
+# Menus, colors and boxes come from Gum (https://github.com/charmbracelet/gum).
+# The lab downloads a pinned version into .bin/, nothing is installed on the computer.
+# Plain text is used if the download fails or with CKA_PLAIN=1.
+GUM_VERSION="2.0.2"
+GUM="$ROOT/.bin/gum-$GUM_VERSION"
 
 PINK=212 GREEN=42 ORANGE=214
 
-has_gum() { has_terminal && command -v gum >/dev/null; }
+has_gum() { has_terminal && [ -z "${CKA_PLAIN:-}" ] && [ -x "$GUM" ]; }
 
-step() { if has_gum; then gum style --foreground "$PINK" --bold "==> $*"; else echo "==> $*"; fi; }
+# Downloads Gum once and verifies its checksum (from checksums.txt of the release).
+load_gum() {
+  local platform sha256 name tmp
+  if ! has_terminal || [ -n "${CKA_PLAIN:-}" ] || [ -x "$GUM" ]; then return 0; fi
+  platform="$(uname -s)_$(uname -m)"
+  case "$platform" in
+    Darwin_arm64) sha256="4777a69b1170b8db23c95d5889fb32186cfda1a3ac950d339aa17e3513633890" ;;
+    Darwin_x86_64) sha256="5374966c7c7199ea879fcaa525ddc6d447a098d3d35496e430a9a1ef38d30485" ;;
+    Linux_x86_64) sha256="d842e06d93dbed90af48cb8dd10698db6f22e331fc40346bb37bbc753109edc2" ;;
+    Linux_aarch64) sha256="8ebf8b54ec1e8c81f2bb58b59ff9b70998186a4d11375f0cf357b80e0ccfa1d5" ;;
+    *) return 0 ;;
+  esac
+  name="gum_${GUM_VERSION}_${platform/aarch64/arm64}"
+  tmp="$(mktemp -d)"
+  if curl -fsSL --connect-timeout 10 --max-time 120 -o "$tmp/gum.tar.gz" \
+      "https://github.com/charmbracelet/gum/releases/download/v$GUM_VERSION/$name.tar.gz" &&
+    echo "$sha256  $tmp/gum.tar.gz" | shasum -a 256 -c - >/dev/null &&
+    tar -xzf "$tmp/gum.tar.gz" -C "$tmp" "$name/gum" &&
+    mkdir -p "$ROOT/.bin" &&
+    mv "$tmp/$name/gum" "$GUM"; then :; else
+    echo "Note: could not load the colored menus, continuing with plain text." >&2
+  fi
+  rm -rf "$tmp"
+}
+
+step() { if has_gum; then "$GUM" style --foreground "$PINK" --bold "==> $*"; else echo "==> $*"; fi; }
 
 # Prints the lines after the color in a box, or as plain text without Gum.
 card() {
   local color="$1"
   shift
   if has_gum; then
-    gum style --border rounded --border-foreground "$color" --padding "0 2" "$@"
+    "$GUM" style --border rounded --border-foreground "$color" --padding "0 2" "$@"
   else
     printf '%s\n' "$@"
   fi
@@ -63,7 +92,7 @@ card() {
 confirm() {
   local answer
   if has_gum; then
-    gum confirm "$1"
+    "$GUM" confirm "$1"
     return
   fi
   while true; do
@@ -97,7 +126,7 @@ choose_backend() {
     return 0
   fi
   if [ -z "$choice" ] && has_gum; then
-    choice="$(gum choose --header "Where should the Ubuntu nodes run?" --label-delimiter "|" \
+    choice="$("$GUM" choose --header "Where should the Ubuntu nodes run?" --label-delimiter "|" \
       "Docker Desktop containers  (light, resets quickly)|docker" \
       "Multipass virtual machines (closest to the real exam)|multipass")" || exit 1
   elif [ -z "$choice" ] && has_terminal; then
@@ -326,6 +355,10 @@ cmd_check() {
   require_lab
   validate "$1"
 }
+
+case "${1:-}" in
+  up|play|start) load_gum ;;
+esac
 
 case "${1:-}" in
   up) cmd_up "${2:-}" ;;

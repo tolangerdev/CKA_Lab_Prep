@@ -38,16 +38,7 @@ jobs:
           timeout 60 bash -c 'until multipass list; do sleep 2; done'
           # Docker blocks forwarded traffic by default, which cuts off the VMs.
           sudo iptables -P FORWARD ACCEPT
-      # Docker is tested with the Gum prompts, Multipass with the plain ones.
-      - name: Install Gum
-        if: matrix.variant == 'docker'
-        env:
-          VERSION: 2.0.2
-          SHA256: d842e06d93dbed90af48cb8dd10698db6f22e331fc40346bb37bbc753109edc2
-        run: |
-          file="gum_${VERSION}_Linux_x86_64.tar.gz"
-          curl -fsSLO "https://github.com/charmbracelet/gum/releases/download/v${VERSION}/${file}"
-          echo "${SHA256}  ${file}" | sha256sum --check
-          sudo tar -xzf "$file" -C /usr/local/bin --strip-components=1 --wildcards '*/gum'
-          rm "$file"
       - run: ./tests/smoke.sh ${{ matrix.variant }}
+        env:
+          # Docker is tested with the Gum menus, Multipass with plain text.
+          CKA_PLAIN: ${{ matrix.variant == 'multipass' && '1' || '' }}
