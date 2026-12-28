@@ -89,6 +89,10 @@ cmd_up() {
     echo "==> Starting existing cluster"
     docker start "$NODE" "$WORKER" >/dev/null
     wait_for_api || die "The API server does not answer. If you are solving question 15, continue with: $LAB node. Otherwise: $LAB reset"
+    # An interrupted "up" can leave a cluster without worker or kubeconfig.
+    in_node kubectl wait --for=condition=Ready "node/$NODE" "node/$WORKER" --timeout=60s ||
+      die "The cluster is incomplete. Recreate it with: $LAB reset"
+    kind export kubeconfig --name "$CLUSTER"
   else
     kind create cluster --name "$CLUSTER" --config "$KIND_CONFIG" --wait 120s
   fi

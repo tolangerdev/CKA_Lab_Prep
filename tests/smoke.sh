@@ -15,6 +15,7 @@ echo "--- Restart, as after a reboot of the computer"
 docker restart cka-lab >/dev/null
 ./lab up
 ./lab status
+docker exec cka-lab kubectl get nodes
 ./lab reset
 
 echo "--- Set up question 15"
