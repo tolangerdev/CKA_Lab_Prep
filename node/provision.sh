@@ -56,7 +56,10 @@ load_questions() {
 load_questions markdjones82/CKA-PREP-2025-v2 "$PREP_REF"
 load_questions adilansari488/cka-labs "$LABS_REF"
 
-# Two bugs in this version of cka-labs make questions impossible to solve. Fixed in the local copy:
+# Bugs in this version of cka-labs, fixed in the local copy:
+# All labs: pods need the default service account, which appears shortly after the namespace.
+# shellcheck disable=SC2016
+sed -i '/kubectl create ns "$ns"/a\    kubectl -n "$ns" wait --for=create serviceaccount/default --timeout=60s >/dev/null' /root/cka-labs/lib/common.sh
 # Lab 12: the helper "check" has its own variable "rc", so the CPU request is always seen as empty.
 sed -i 's/\brc\b/req_cpu/g' /root/cka-labs/labs/12-*/check.sh
 # Labs 18 and 19: the description is longer than the 64 characters that Kubernetes allows.

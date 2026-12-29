@@ -7,7 +7,11 @@ for _ in $(seq 1 60); do
   sleep 5
 done
 kubectl -n cka-32 logs multi -c audit > audit.log
-for _ in $(seq 1 30); do kubectl -n cka-32 logs crasher --previous > crash.log && break; sleep 5; done
+# Right after a restart, the previous log can be missing although the command succeeds.
+for _ in $(seq 1 30); do
+  kubectl -n cka-32 logs crasher --previous > crash.log && grep fatal crash.log && break
+  sleep 5
+done
 kubectl -n cka-32 get pod crasher \
   -o jsonpath='{.status.containerStatuses[0].lastState.terminated.exitCode}' > exit-code.txt
 kubectl -n cka-32 get events --sort-by=.metadata.creationTimestamp > events.txt

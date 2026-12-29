@@ -162,8 +162,8 @@ instead of building everything again.
 The questions come from **pinned commits**, so that changes by others are never run unnoticed.
 To try a different version of CKA-PREP-2025-v2: `./lab down`, then `CKA_PREP_REF=custom-main ./lab up`.
 Both sources have no licence file. Their content is therefore only downloaded, not stored here.
-`node/provision.sh` fixes two bugs in the downloaded copy of cka-labs, which made questions 112, 118
-and 119 impossible to solve.
+`node/provision.sh` fixes three bugs in the downloaded copy of cka-labs: questions 112, 118 and 119
+were impossible to solve, and the setup of a question failed now and then.
 
 ### Isolation
 
