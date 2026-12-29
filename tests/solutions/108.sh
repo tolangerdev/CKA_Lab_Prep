@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 dir="$(ssh node01 awk "'/staticPodPath/ {print \$2}'" /var/lib/kubelet/config.yaml)"
+# The values are meant to be filled in here, not on the worker.
+# shellcheck disable=SC2029,SC2087
 ssh node01 tee "$dir/static-web.yaml" <<YAML
 apiVersion: v1
 kind: Pod

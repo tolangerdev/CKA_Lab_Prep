@@ -1,8 +1,9 @@
 # CKA Lab Prep
 
 Practice for the CKA exam (Certified Kubernetes Administrator) on your own Mac, played like a game.
-One command creates a real kubeadm cluster on two Ubuntu nodes and loads the questions from
-[CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2) into it.
+One command creates a real kubeadm cluster on two Ubuntu nodes and loads 49 questions into it. They
+come from [CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2) and
+[cka-labs](https://github.com/adilansari488/cka-labs).
 
 ## Overview for product owners
 
@@ -12,7 +13,7 @@ One command creates a real kubeadm cluster on two Ubuntu nodes and loads the que
 | What happens? | The lab offers a random question, you solve it, and your solution is validated automatically |
 | Cost? | No cloud costs. Docker Desktop may require a paid licence in larger companies, Multipass is free |
 | Risk? | Low: everything runs in separate nodes that `./lab down` removes, see [Isolation](#isolation) |
-| Limits? | 17 of 19 questions are supported, see [Questions](#questions) |
+| Limits? | 49 of 51 questions are supported, see [Questions](#questions) |
 
 ## Choose a variant
 
@@ -57,9 +58,18 @@ The first start takes several minutes. Then the game begins:
 | `./lab down` | Delete the lab and the score. Needed before you switch the variant |
 
 The nodes provide `kubectl`, the short form `k`, tab completion, `helm`, `vim` and `sudo`.
-Sample solutions are in `~/CKA-PREP-2025-v2/Question-*/SolutionNotes.bash` in the control plane node.
+From the control plane node, `ssh node01` opens the worker, as in the exam.
+
+Sample solutions are available in the control plane node:
+
+| Questions | Solution |
+|---|---|
+| 1 to 19 | `cat ~/CKA-PREP-2025-v2/Question-15*/SolutionNotes.bash` |
+| 101 to 132 | `~/cka-labs/cka solution 30` for question 130. `~/cka-labs/cka task 30` shows the task again |
 
 ## Questions
+
+### 1 to 19, from CKA-PREP-2025-v2
 
 | No. | Topic | Note |
 |---|---|---|
@@ -84,8 +94,49 @@ Sample solutions are in `~/CKA-PREP-2025-v2/Question-*/SolutionNotes.bash` in th
 
 For 8 and 9, use the [Killercoda playground](https://killercoda.com/playgrounds/scenario/cka).
 
-**Test status:** GitHub Actions sets up, solves and validates all 17 questions in the Docker variant.
-The Multipass variant is tested with question 15. All tests run on Linux, not on a Mac.
+### 101 to 132, from cka-labs
+
+The number is the lab number of cka-labs plus 100.
+
+| No. | Topic | Note |
+|---|---|---|
+| 101 | RBAC: user access with a certificate | |
+| 102 | RBAC: ServiceAccount and ClusterRole | |
+| 103 | etcd backup and restore | |
+| 104 | Upgrade the control plane with kubeadm | From 1.37 to 1.38. In Docker, add `--ignore-preflight-errors=SystemVerification` to `kubeadm upgrade apply` |
+| 105 | Helm: install, upgrade, rollback | |
+| 106 | Kustomize | |
+| 107 | Explore and write CRDs | |
+| 108 | Static Pod on the worker | |
+| 109 | Rolling update and rollback | |
+| 110 | ConfigMaps and Secrets | |
+| 111 | HPA | |
+| 112 | ResourceQuota and LimitRange | |
+| 113 | Taints and affinity | The control plane node also acts as a worker |
+| 114 | PriorityClass | |
+| 115 | Init container and sidecar | |
+| 116 | Services and NodePort | |
+| 117 | NetworkPolicy | |
+| 118 | Gateway API | No controller, only the resources are validated |
+| 119 | Migrate an Ingress to Gateway API | No controller, only the resources are validated |
+| 120 | Ingress with TLS | No controller, only the resources are validated |
+| 121 | Repair and extend CoreDNS | |
+| 122 | Headless Service and StatefulSet | |
+| 123 | Static PersistentVolume | |
+| 124 | StorageClass and dynamic provisioning | |
+| 125 | StatefulSet with volumes | |
+| 126 | Troubleshoot: PVCs stay Pending | |
+| 127 | Troubleshoot: CrashLoopBackOff | |
+| 128 | Troubleshoot: Pods stay Pending | |
+| 129 | Troubleshoot: Services without endpoints | |
+| 130 | Troubleshoot: worker is NotReady | |
+| 131 | Troubleshoot: broken scheduler | |
+| 132 | Logs, metrics and events | |
+
+### Test status
+
+GitHub Actions sets up, solves and validates all 49 questions in the Docker variant. The Multipass
+variant is tested with questions 15 and 130. All tests run on Linux, not on a Mac.
 
 ## How it works
 
@@ -101,15 +152,16 @@ Mac
 | `lab` | All commands and the game |
 | `backends/docker.sh`, `backends/multipass.sh` | Create, start, snapshot and delete the nodes |
 | `node/provision.sh` | Installs containerd, kubeadm, tools and the questions on Ubuntu |
+| `node/question.sh` | Starts and validates a question from either source |
 | `node/cluster.sh` | Creates the cluster with kubeadm, Calico and a default StorageClass |
 | `node/Dockerfile` | Ubuntu image for the Docker variant |
 
 After the setup, the lab saves a snapshot of the fresh cluster. A reset restores this snapshot
 instead of building everything again.
 
-The questions come from a **pinned commit**, so that changes by others are never run unnoticed.
-To try a different version: `./lab down`, then `CKA_PREP_REF=custom-main ./lab up`.
-The practice repo has no licence file. Its content is therefore only downloaded, not stored here.
+The questions come from **pinned commits**, so that changes by others are never run unnoticed.
+To try a different version of CKA-PREP-2025-v2: `./lab down`, then `CKA_PREP_REF=custom-main ./lab up`.
+Both sources have no licence file. Their content is therefore only downloaded, not stored here.
 
 ### Isolation
 
@@ -122,6 +174,7 @@ of the Multipass variant are separated more strongly.
 
 | Problem | Solution |
 |---|---|
+| `This lab was created by an older version` | `./lab down`, then `./lab up`. This also deletes the score |
 | `./lab up` was interrupted | Run it again, it starts over |
 | `connection refused` in question 15 | Part of the task. After your fix, wait 1 to 2 minutes |
 | The Mac was restarted | `./lab up` starts the existing lab again |
@@ -134,8 +187,9 @@ of the Multipass variant are separated more strongly.
 ./tests/smoke.sh docker      # or: multipass
 ```
 
-The test creates the lab, restarts and resets it, solves question 15 and plays one more round.
-`./tests/questions.sh` sets up, solves and validates all questions with `tests/solutions`. Both tests
+The test creates the lab, restarts and resets it, plays the game with question 15 and solves
+question 130. `./tests/questions.sh prep` sets up, solves and validates questions 1 to 19 with
+`tests/solutions`, `./tests/questions.sh labs` does the same for 101 to 132. Both tests
 **delete an existing lab**. GitHub Actions runs them on every push, together with `shellcheck`.
 
 ## Official documentation
@@ -150,5 +204,6 @@ The test creates the lab, restarts and resets it, solves question 15 and plays o
 ## License
 
 The code in this repository is licensed under the [MIT License](LICENSE). This does not cover the
-questions from [CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2), which are downloaded
-during the setup and belong to their author.
+questions from [CKA-PREP-2025-v2](https://github.com/markdjones82/CKA-PREP-2025-v2) and
+[cka-labs](https://github.com/adilansari488/cka-labs), which are downloaded during the setup and
+belong to their authors.
