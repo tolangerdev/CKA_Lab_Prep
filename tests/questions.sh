@@ -54,7 +54,13 @@ run() {
 trap './lab down' EXIT
 ./lab up docker </dev/null
 
-for question in $shared; do run "$question"; done
+for question in $shared; do
+  run "$question"
+  # Frees the node for the next question. Questions 1 to 19 have no cleanup.
+  if [ "$question" -gt 100 ]; then
+    docker exec -e KUBECONFIG=/etc/kubernetes/admin.conf cka-controlplane /root/cka-labs/cka reset $((question - 100))
+  fi
+done
 docker exec -e KUBECONFIG=/etc/kubernetes/admin.conf cka-controlplane kubectl get pods -A
 for question in $fresh; do
   ./lab reset

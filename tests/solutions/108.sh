@@ -5,7 +5,11 @@ dir="$(ssh node01 awk "'/staticPodPath/ {print \$2}'" /var/lib/kubelet/config.ya
 ssh node01 tee "$dir/static-web.yaml" <<YAML
 apiVersion: v1
 kind: Pod
-metadata: {name: static-web, namespace: cka-08, labels: {tier: static}}
+metadata:
+  # The validation does not recognize the short form {name: static-web, ...}.
+  name: static-web
+  namespace: cka-08
+  labels: {tier: static}
 spec:
   containers:
   - name: web

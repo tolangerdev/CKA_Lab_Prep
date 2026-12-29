@@ -107,7 +107,7 @@ The number is the lab number of cka-labs plus 100.
 | 105 | Helm: install, upgrade, rollback | |
 | 106 | Kustomize | |
 | 107 | Explore and write CRDs | |
-| 108 | Static Pod on the worker | |
+| 108 | Static Pod on the worker | Write `name:` and `namespace:` on separate lines, the validation does not accept `{name: ...}` |
 | 109 | Rolling update and rollback | |
 | 110 | ConfigMaps and Secrets | |
 | 111 | HPA | |
@@ -162,6 +162,8 @@ instead of building everything again.
 The questions come from **pinned commits**, so that changes by others are never run unnoticed.
 To try a different version of CKA-PREP-2025-v2: `./lab down`, then `CKA_PREP_REF=custom-main ./lab up`.
 Both sources have no licence file. Their content is therefore only downloaded, not stored here.
+`node/provision.sh` fixes two bugs in the downloaded copy of cka-labs, which made questions 112, 118
+and 119 impossible to solve.
 
 ### Isolation
 

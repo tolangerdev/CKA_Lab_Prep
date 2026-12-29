@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 kubectl annotate storageclass "$(state DEFAULT_SC)" storageclass.kubernetes.io/is-default-class=false --overwrite
+# Pods need the default service account, which appears shortly after the namespace.
+kubectl -n cka-24 wait --for=create serviceaccount/default --timeout=60s
 kubectl apply -f - <<YAML
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
