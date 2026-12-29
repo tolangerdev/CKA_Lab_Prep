@@ -14,10 +14,14 @@ jobs:
 
   questions:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [prep, labs]
     steps:
       - uses: actions/checkout@v5
-      - run: ./tests/questions.sh
+      - run: ./tests/questions.sh ${{ matrix.source }}
 
   smoke:
     runs-on: ubuntu-latest

@@ -6,16 +6,15 @@ set -euo pipefail
 
 KUBERNETES="${KUBERNETES:-v1.37}"
 HELM="${HELM:-v3.22.2}"
-# Pinned commit of the practice repo, so its scripts cannot change unnoticed.
+# Pinned commits of the question sources, so their scripts cannot change unnoticed.
 PREP_REF="${PREP_REF:-fae0c1b6f889400ac9f1e69104f21182b639a9fe}"
-PREP_URL="https://github.com/markdjones82/CKA-PREP-2025-v2.git"
-PREP_DIR="/root/CKA-PREP-2025-v2"
+LABS_REF="10fddc0fb437eec0e58363ac5aa7d981a3760a04"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   bash-completion ca-certificates conntrack containerd curl ethtool git gpg iproute2 \
-  iptables iputils-ping kmod less openssl python3 socat sudo vim wget >/dev/null
+  iptables iputils-ping jq kmod less openssh-client openssh-server openssl procps python3 socat sudo vim wget >/dev/null
 
 echo "==> Installing kubeadm, kubelet and kubectl ${KUBERNETES}"
 mkdir -p /etc/apt/keyrings
@@ -41,15 +40,21 @@ arch="$(dpkg --print-architecture)"
 curl -fsSL --retry 5 --retry-connrefused "https://get.helm.sh/helm-${HELM}-linux-${arch}.tar.gz" |
   tar -xz -C /usr/local/bin --strip-components=1 "linux-${arch}/helm"
 
-echo "==> Loading practice repo (${PREP_REF})"
-mkdir -p "$PREP_DIR"
-git -C "$PREP_DIR" init -q
-for attempt in 1 2 3 4 5; do
-  if git -C "$PREP_DIR" fetch -q --depth 1 "$PREP_URL" "$PREP_REF"; then break; fi
-  if [ "$attempt" = 5 ]; then exit 1; fi
-  sleep $((attempt * 3))
-done
-git -C "$PREP_DIR" checkout -q --force FETCH_HEAD
+# Usage: load_questions <GitHub repo> <commit>
+load_questions() {
+  local dir="/root/${1#*/}" attempt
+  echo "==> Loading questions from $1 ($2)"
+  mkdir -p "$dir"
+  git -C "$dir" init -q
+  for attempt in 1 2 3 4 5; do
+    if git -C "$dir" fetch -q --depth 1 "https://github.com/$1.git" "$2"; then break; fi
+    if [ "$attempt" = 5 ]; then exit 1; fi
+    sleep $((attempt * 3))
+  done
+  git -C "$dir" checkout -q --force FETCH_HEAD
+}
+load_questions markdjones82/CKA-PREP-2025-v2 "$PREP_REF"
+load_questions adilansari488/cka-labs "$LABS_REF"
 
 cat > /root/.bashrc <<'RC'
 PS1='\u@\h:\w# '

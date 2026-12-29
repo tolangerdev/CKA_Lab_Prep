@@ -6,10 +6,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CP="cka-controlplane"
 WORKER="cka-node01"
-PREP_DIR="/root/CKA-PREP-2025-v2"
 
-# Questions that work in this lab (8 and 9 do not, see README).
-QUESTIONS="1 2 3 4 5 6 7 10 11 12 13 14 15 16 17 18 19"
+# Questions that work in this lab (8 and 9 do not, see README). Sources: node/question.sh
+QUESTIONS="1 2 3 4 5 6 7 10 11 12 13 14 15 16 17 18 19 \
+101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 \
+117 118 119 120 121 122 123 124 125 126 127 128 129 130 131 132"
 
 # Chosen variant and score, kept until "./lab down".
 STATE="$ROOT/.lab"
@@ -162,10 +163,23 @@ create_cluster() {
   # shellcheck disable=SC2086
   node_run "$WORKER" $join --node-name node01 --ignore-preflight-errors=SystemVerification,Swap,Mem
   wait_for_cluster || die "The cluster did not become ready. Look at it with: ./lab status"
+  allow_ssh
   step "Saving a snapshot of the fresh cluster"
   snapshot_save
   wait_for_cluster || die "The cluster did not come back after the snapshot."
   touch "$STATE/ready"
+}
+
+# Some questions need "ssh node01" from the control plane node, as in the exam.
+# The key exists only inside the nodes.
+allow_ssh() {
+  local address key
+  address="$(in_cp kubectl get node node01 -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')"
+  in_cp mkdir -p -m 700 .ssh
+  in_cp ssh-keygen -q -t ed25519 -N "" -f .ssh/id_ed25519
+  in_cp bash -c "printf 'Host node01\n  HostName $address\n  StrictHostKeyChecking accept-new\n' > .ssh/config"
+  key="$(in_cp cat .ssh/id_ed25519.pub)"
+  node_run "$WORKER" bash -c "mkdir -p -m 700 /root/.ssh && echo '$key' > /root/.ssh/authorized_keys"
 }
 
 wait_for_api() {
@@ -207,7 +221,8 @@ cmd_up() {
   if [ -f "$STATE/ready" ] && nodes_exist; then
     step "Starting the lab"
     nodes_start
-    wait_for_api || die "The API server does not answer. If you are solving question 15, continue with: ./lab node. Otherwise: ./lab reset"
+    wait_for_api || die "The API server does not answer. If your question is about a broken control plane (such as 15), continue with: ./lab node. Otherwise: ./lab reset"
+    in_cp test -x /opt/cka-lab/question.sh || die "This lab was created by an older version. Run: ./lab down, then ./lab up"
   else
     # Also cleans up after an interrupted setup.
     nodes_delete
@@ -246,13 +261,15 @@ cmd_node() {
 
 question_number() {
   [[ "${1:-}" =~ ^[0-9]+$ ]] || die "Please give a question number, e.g. 15"
-  [ "$1" -ge 1 ] && [ "$1" -le 19 ] || die "Only questions 1 to 19 exist."
-  [[ " $QUESTIONS " == *" $1 "* ]] || die "Question $1 does not work in this lab. Use Killercoda instead (see README)."
+  case "$1" in 8|9) die "Question $1 does not work in this lab. Use Killercoda instead (see README)." ;; esac
+  [[ " $QUESTIONS " == *" $1 "* ]] || die "Only questions 1 to 19 and 101 to 132 exist."
 }
+
+question() { in_cp /opt/cka-lab/question.sh "$@"; }
 
 setup_question() {
   in_cp touch "$USED_MARK"
-  in_cp "$PREP_DIR/scripts/run-question.sh" "$1"
+  question start "$1"
   echo
 }
 
@@ -309,12 +326,10 @@ solve() {
 # Asks before starting a question and gives it a fresh cluster if the current one was used.
 offer() {
   echo
-  card "$PINK" "CKA Lab - score: $(score)" "Next random question: $1 ($(topic "$1"))"
+  card "$PINK" "CKA Lab - score: $(score)" "Next random question: $1 ($(question topic "$1"))"
   confirm "Start it?" || return 1
   if in_cp test -e "$USED_MARK"; then fresh_cluster; fi
 }
-
-topic() { in_cp bash -c "basename $PREP_DIR/Question-$1-*" | sed "s/^Question-$1-//; s/-/ /g"; }
 
 # Prints a random unsolved question other than $1. Starts over when all are solved.
 random_question() {
@@ -336,17 +351,16 @@ score() {
 }
 
 validate() {
-  in_cp "$PREP_DIR/scripts/validate-question.sh" "$1" || return 1
+  question check "$1" || return 1
   grep -qx "$1" "$SOLVED_FILE" 2>/dev/null || echo "$1" >> "$SOLVED_FILE"
 }
 
 # Pods and the API server need time after a change, so a failed validation is repeated.
 validate_patiently() {
+  local end
   wait_for_api || true
-  for _ in 1 2 3 4; do
-    validate "$1" >/dev/null 2>&1 && break
-    sleep 5
-  done
+  end=$((SECONDS + 30))
+  until validate "$1" >/dev/null 2>&1 || [ "$SECONDS" -ge "$end" ]; do sleep 5; done
   validate "$1"
 }
 

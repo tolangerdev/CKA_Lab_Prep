@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Creates the lab, restarts and resets it, then plays a round of the game with question 15.
+# Creates the lab, restarts and resets it, plays a round of the game with question 15
+# and solves question 130.
 # Usage: tests/smoke.sh [docker|multipass]
 # Warning: deletes an existing lab.
 set -euo pipefail
@@ -49,4 +50,11 @@ echo "--- Reset"
 
 echo "--- Play the game"
 python3 tests/game.py
+
+echo "--- Question 130, needs SSH to the worker"
+./lab reset
+./lab start 130 </dev/null
+if ./lab check 130; then echo "ERROR: question 130 passes although it is unsolved" >&2; exit 1; fi
+in_node cka-controlplane env HOME=/root KUBECONFIG=/etc/kubernetes/admin.conf bash -euc "$(cat tests/solutions/130.sh)"
+./lab check 130
 echo "Smoke test passed."

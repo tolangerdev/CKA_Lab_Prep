@@ -23,14 +23,14 @@ ASK = "" if GUM else " [y/n]"
 GAME = [
     (NODE, FIX, 90),
     (NODE, "exit", 20),
-    ("*** Solved! Your score: 1 of 17 ***", None, 150),
+    ("*** Solved! Your score: 1 of 49 ***", None, 150),
     # Anything but y or n asks again. Gum ignores other keys by itself.
     *([] if GUM else [("Start it? [y/n]", "maybe", 20)]),
     (f"Start it?{ASK}", "y", 20),
-    (NODE, "exit", 300),  # fresh cluster and a random question
-    (f"Go back and try again?{ASK}", "y", 120),
+    (NODE, "exit", 600),  # fresh cluster and a random question
+    (f"Go back and try again?{ASK}", "y", 300),
     (NODE, "exit", 20),
-    (f"Go back and try again?{ASK}", "n", 120),
+    (f"Go back and try again?{ASK}", "n", 300),
     (f"Start it?{ASK}", "n", 20),
     ("Bye!", None, 20),
 ]

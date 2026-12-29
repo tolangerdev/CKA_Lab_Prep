@@ -33,7 +33,7 @@ launch() {
   shift 4
   multipass launch 26.04 --name "$vm" --cpus "$cpus" --memory "$memory" --disk 15G --timeout 900 "$@"
   node_run "$vm" hostnamectl set-hostname "$name"
-  for file in provision.sh cluster.sh; do
+  for file in provision.sh cluster.sh question.sh; do
     multipass transfer - "$vm:$file" < "$ROOT/node/$file"
     node_run "$vm" install -D -m 0755 "/home/ubuntu/$file" "/opt/cka-lab/$file"
   done
