@@ -4,6 +4,7 @@
 Expects the Gum prompts, or the plain ones with CKA_PLAIN=1.
 """
 import fcntl
+import glob
 import os
 import pty
 import re
@@ -73,5 +74,18 @@ def play(steps, *command):
         sys.exit(f"ERROR: the game ended with exit code {code}")
 
 
+def load_gum():
+    """Loads Gum before the game. Without it the lab would use plain text, for example after a network error."""
+    for _ in range(10):
+        # Loads Gum and then ends, because the question number is missing.
+        pty.spawn(["./lab", "start"])
+        if glob.glob(".bin/gum-*"):
+            return
+        time.sleep(20)
+    sys.exit("ERROR: could not download Gum")
+
+
+if GUM:
+    load_gum()
 play(GAME, "start", "15")
 play(UP, "up")

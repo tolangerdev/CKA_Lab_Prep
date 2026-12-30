@@ -28,6 +28,15 @@ labs() {
 # What some labs expect from the cluster before they start.
 prepare() {
   case "$1" in
+    32)
+      # The kubelet keeps one dead container. When a pod crashes at once, "kubectl logs --previous"
+      # often asks for the one before that, so the worker keeps two for this question.
+      # https://kubernetes.io/docs/concepts/architecture/garbage-collection/#container-image-garbage-collection
+      ssh node01 "echo KUBELET_EXTRA_ARGS=--maximum-dead-containers-per-container=2 > /etc/default/kubelet &&
+        systemctl restart kubelet"
+      ;;
+  esac
+  case "$1" in
     04)
       # The upgrade needs the package repository of the next minor version.
       # https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/change-package-repository/
