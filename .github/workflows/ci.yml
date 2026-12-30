@@ -1,6 +1,11 @@
 name: CI
 on:
   push:
+    # Changes to the documentation alone need no test.
+    paths-ignore: ["**.md"]
+  schedule:
+    # Every Monday at 04:23 UTC, because packages and images from the internet can change.
+    - cron: "23 4 * * 1"
 
 permissions:
   contents: read

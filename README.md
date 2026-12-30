@@ -192,7 +192,9 @@ of the Multipass variant are separated more strongly.
 The test creates the lab, restarts and resets it, plays the game with question 15 and solves
 question 130. `./tests/questions.sh prep` sets up, solves and validates questions 1 to 19 with
 `tests/solutions`, `./tests/questions.sh labs` does the same for 101 to 132. Both tests
-**delete an existing lab**. GitHub Actions runs them on every push, together with `shellcheck`.
+**delete an existing lab**. GitHub Actions runs them together with `shellcheck` on every push, except for
+changes to the documentation alone, and every Monday. GitHub pauses the weekly run after 60 days without
+activity in the repository. You can enable it again in the Actions tab.
 
 ## Official documentation
 
