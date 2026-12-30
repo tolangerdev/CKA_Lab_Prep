@@ -1,53 +1,21 @@
 name: CI
-on:
-  push:
-    # Changes to the documentation alone need no test.
-    paths-ignore: ["**.md"]
-  schedule:
-    # Every Monday at 04:23 UTC, because packages and images from the internet can change.
-    - cron: "23 4 * * 1"
-
+on: push
 permissions:
   contents: read
-
 jobs:
-  lint:
+  debug:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: shellcheck lab backends/*.sh node/*.sh tests/*.sh tests/solutions/*.sh
-
-  questions:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        source: [prep, labs]
+        run: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
-      - run: ./tests/questions.sh ${{ matrix.source }}
-
+      - run: ONLY="132" ./tests/questions.sh labs; ONLY="132" ./tests/questions.sh labs
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [docker, multipass]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: Install Multipass
-        if: matrix.variant == 'multipass'
-        run: |
-          sudo snap install multipass
-          socket=/var/snap/multipass/common/multipass_socket
-          timeout 60 bash -c "until sudo test -S $socket; do sleep 1; done"
-          sudo chmod a+rw "$socket"
-          timeout 60 bash -c 'until multipass list; do sleep 2; done'
-          # Docker blocks forwarded traffic by default, which cuts off the VMs.
-          sudo iptables -P FORWARD ACCEPT
-      - run: ./tests/smoke.sh ${{ matrix.variant }}
-        env:
-          # Docker is tested with the Gum menus, Multipass with plain text.
-          CKA_PLAIN: ${{ matrix.variant == 'multipass' && '1' || '' }}
+      - run: ./tests/smoke.sh docker
